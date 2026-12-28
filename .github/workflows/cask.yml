@@ -16,6 +16,7 @@ env:
   CASK: mtskf/tap/opt-tab
   FILE: Casks/opt-tab.rb
   GH_TOKEN: ${{ github.token }}
+  HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
   HOMEBREW_NO_AUTO_UPDATE: 1
 
 jobs:
