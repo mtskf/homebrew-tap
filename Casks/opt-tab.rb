@@ -2,8 +2,7 @@ cask "opt-tab" do
   version "0.1.0"
   sha256 "bc3593f22dbd457bad32c63fe0da4e02b56220ac4a63b66f3cc3aa987fadcbc6"
 
-  url "https://github.com/mtskf/opt-tab/releases/download/v#{version}/OptTab.zip",
-      verified: "github.com/mtskf/opt-tab/"
+  url "https://github.com/mtskf/opt-tab/releases/download/v#{version}/OptTab.zip"
   name "OptTab"
   desc "Switches between the windows of the current app"
   homepage "https://mtskf.github.io/opt-tab/"
