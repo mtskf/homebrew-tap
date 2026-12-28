@@ -1,0 +1,61 @@
+# Tests the cask on macOS. When run by hand, it first updates the cask to the latest release of OptTab.
+name: Cask
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+concurrency: cask-${{ github.ref }}
+
+env:
+  CASK: mtskf/tap/opt-tab
+  FILE: Casks/opt-tab.rb
+  GH_TOKEN: ${{ github.token }}
+  HOMEBREW_NO_AUTO_UPDATE: 1
+
+jobs:
+  cask:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update to the latest release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          version=$(gh release view --repo mtskf/opt-tab --json tagName --jq '.tagName | ltrimstr("v")')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "v$version" --repo mtskf/opt-tab --pattern OptTab.zip --dir "$RUNNER_TEMP"
+          sha=$(shasum -a 256 "$RUNNER_TEMP/OptTab.zip" | cut -d ' ' -f 1)
+          sed -i '' -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$sha\"/" "$FILE"
+          git diff
+
+      - name: Test
+        run: |
+          brew update --quiet
+          tap="$(brew --repository)/Library/Taps/mtskf/homebrew-tap"
+          mkdir -p "$(dirname "$tap")"
+          cp -R . "$tap"
+          brew trust --cask "$CASK"
+          brew style --cask "$CASK"
+          brew audit --cask --online --except=signing "$CASK"
+          brew install --cask "$CASK"
+          codesign --verify --strict /Applications/OptTab.app
+          # Homebrew must leave the mark that makes macOS check the app when it is first opened.
+          xattr -p com.apple.quarantine /Applications/OptTab.app
+          brew uninstall --cask --zap "$CASK"
+          [ ! -e /Applications/OptTab.app ]
+
+      - name: Commit the update
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if git diff --quiet; then echo "Already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: Update OptTab" "$FILE"
+          git push
